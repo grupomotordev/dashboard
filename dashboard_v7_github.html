@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Euromoto Shipment Dashboard",
+  "schemaVersion": 1,
+  "description": "Euromoto Import Operations Dashboard — tracks CFMOTO shipments, vessel status, payment splits (30%/70%), Sinotrans freight, cargo ready dates, and upcoming orders. Updated Nov 24 2026."
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Euromoto — Import Operations Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f8f9fb;color:#1e293b;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* Login gate */
+#login-gate{position:fixed;inset:0;background:#f8f9fb;z-index:9999;display:flex;align-items:center;justify-content:center}
+#login-gate.hidden{display:none}
+.login-box{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:32px 36px;width:340px;box-shadow:0 4px 24px rgba(0,0,0,.08);text-align:center}
+.login-box .lb-logo{font-size:20px;font-weight:800;color:#0f172a;letter-spacing:1px;margin-bottom:4px}
+.login-box .lb-logo span{color:#d97706}
+.login-box .lb-sub{font-size:11px;color:#94a3b8;margin-bottom:20px}
+.login-box input{width:100%;padding:10px 14px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none;transition:border .2s;margin-bottom:8px}
+.login-box input:focus{border-color:#d97706}
+.login-box button{width:100%;margin-top:4px;padding:10px;background:#d97706;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:background .2s}
+.login-box button:hover{background:#b45309}
+.login-box .lb-err{color:#dc2626;font-size:11px;margin-top:8px;min-height:16px}
+
+/* Sidebar */
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:180px;background:#fff;border-right:1px solid #e2e8f0;z-index:200;padding:16px 0;display:flex;flex-direction:column;box-shadow:1px 0 4px rgba(0,0,0,.03)}
+.sb-logo{padding:0 16px 16px;font-size:14px;font-weight:800;color:#0f172a;letter-spacing:1px;border-bottom:1px solid #e2e8f0}
+.sb-logo span{color:#d97706}
+.sb-nav{flex:1;padding:12px 0;overflow-y:auto}
+.sb-link{display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:11.5px;font-weight:600;color:#64748b;text-decoration:none;cursor:pointer;transition:all .15s;border-left:3px solid transparent}
+.sb-link:hover{background:#f8fafc;color:#0f172a}
+.sb-link.active{color:#d97706;border-left-color:#d97706;background:#fffbeb}
+.sb-icon{font-size:14px;width:20px;text-align:center}
+.sb-meta{padding:12px 16px;border-top:1px solid #e2e8f0;font-size:9px;color:#94a3b8}
+
+/* Main content offset */
+.topbar{background:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,.04);margin-left:180px}
+.logo{font-size:15px;font-weight:800;color:#0f172a;letter-spacing:1px}.logo span{color:#d97706}
+.meta{font-size:10px;color:#94a3b8}
+.content{max-width:920px;margin:0 auto;padding:16px 18px 40px;margin-left:180px}
+.sh{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:#94a3b8;font-weight:700;margin:22px 0 8px;display:flex;align-items:center;gap:8px}
+.sh::after{content:'';flex:1;height:1px;background:#e2e8f0}
+
+/* Deadline list */
+.dl-list{background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.dl-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #f1f5f9;transition:background .1s}
+.dl-row:last-child{border-bottom:none}
+.dl-row:hover{background:#f8fafc}
+.dl-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dl-dot.red{background:#ef4444}.dl-dot.amber{background:#f59e0b}.dl-dot.blue{background:#3b82f6}.dl-dot.green{background:#16a34a}.dl-dot.grey{background:#94a3b8}
+.dl-dot.pulse{animation:pulse 2s infinite}
+.dl-date{min-width:62px;font-size:11px;font-weight:700;color:#475569;flex-shrink:0}
+.dl-info{flex:1;min-width:0}
+.dl-title{font-size:11.5px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-sub2{font-size:9.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.dl-amt2{font-size:11px;font-weight:700;text-align:right;white-space:nowrap}
+.dl-amt2.paid{color:#16a34a}.dl-amt2.due{color:#dc2626}.dl-amt2.pend{color:#d97706}
+.dl-tag{font-size:7px;font-weight:700;text-transform:uppercase;padding:2px 5px;border-radius:3px;white-space:nowrap}
+.dl-tag.fire{background:#fef2f2;color:#dc2626}.dl-tag.warn{background:#fffbeb;color:#d97706}.dl-tag.ok{background:#eff6ff;color:#2563eb}.dl-tag.done{background:#f0fdf4;color:#16a34a}.dl-tag.hist{background:#f1f5f9;color:#64748b}.dl-tag.new{background:#faf5ff;color:#7c3aed}
+.dl-hist-section{display:none}
+.dl-hist-section.show{display:block}
+.dl-hist-section .dl-row{opacity:.55}
+.dl-hist-section .dl-row:hover{opacity:.8}
+.dl-hist-hdr{display:flex;align-items:center;gap:6px;padding:7px 14px;background:#f8fafc;border-bottom:1px solid #f1f5f9;cursor:pointer;user-select:none;font-size:9.5px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px}
+.dl-hist-hdr:hover{background:#f1f5f9}
+.dl-hist-chev{font-size:8px;transition:transform .2s;display:inline-block}
+.dl-hist-chev.open{transform:rotate(90deg)}
+
+/* Expandable cards */
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:6px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.card-head{padding:12px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background .15s;user-select:none}
+.card-head:hover{background:#f1f5f9}
+.card-left{display:flex;align-items:center;gap:10px}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.dot.transit{background:#3b82f6;box-shadow:0 0 6px rgba(59,130,246,.3);animation:pulse 2s infinite}
+.dot.ready{background:#f59e0b}.dot.shipped{background:#16a34a}.dot.prod{background:#7c3aed}.dot.pend{background:#94a3b8}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.card-title{font-size:13px;font-weight:600;color:#0f172a}
+.card-sub{font-size:10.5px;color:#94a3b8}
+.card-right{text-align:right}
+.card-right .eta-lbl{font-size:8px;color:#94a3b8;text-transform:uppercase;letter-spacing:.3px}
+.card-right .eta{font-size:15px;font-weight:800;color:#d97706}
+.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:9px;font-weight:600;margin-top:2px}
+.b-transit{background:#eff6ff;color:#2563eb}
+.b-shipped{background:#f0fdf4;color:#16a34a}
+.b-ready{background:#fffbeb;color:#d97706}
+.b-prod{background:#f5f3ff;color:#7c3aed}
+.b-pend{background:#f1f5f9;color:#64748b}
+.b-paid{background:#f0fdf4;color:#16a34a}
+.b-unpaid{background:#fef2f2;color:#dc2626}
+.chev{color:#94a3b8;transition:transform .2s;font-size:11px;margin-left:6px}
+.chev.open{transform:rotate(180deg)}
+.card-body{display:none;padding:0 14px 14px;border-top:1px solid #e2e8f0}
+.card-body.open{display:block;padding-top:12px}
+
+/* Route viz */
+.route{display:flex;align-items:center;margin:8px 0 2px}
+.route .seg{height:3px;flex:1}.seg.done{background:#16a34a}.seg.active{background:linear-gradient(90deg,#3b82f6 60%,#e2e8f0)}.seg.future{background:#e2e8f0}
+.route .rd{width:9px;height:9px;border-radius:50%;flex-shrink:0}.rd.done{background:#16a34a}.rd.cur{background:#3b82f6;box-shadow:0 0 7px rgba(59,130,246,.35)}.rd.fut{background:#cbd5e1}
+.route-labels{display:flex;justify-content:space-between;font-size:8.5px;color:#94a3b8;margin-bottom:8px}
+
+/* Detail grid */
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:11px;margin-bottom:10px}
+.dg .l{color:#94a3b8;font-size:9.5px}.dg .v{color:#475569}
+
+/* Detail table */
+.dtbl{width:100%;border-collapse:collapse;font-size:10px;margin-top:6px}
+.dtbl thead th{text-align:left;padding:4px 6px;font-size:8px;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;border-bottom:1px solid #e2e8f0}
+.dtbl tbody td{padding:4px 6px;border-bottom:1px solid #f1f5f9;color:#475569}
+.dtbl tbody tr:last-child td{border-bottom:none}
+.dtbl .model{font-weight:600;color:#1e293b}
+.dtbl .amt{text-align:right;font-weight:600}
+
+/* Payment table — expandable rows */
+.tcard{background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.tcard-h{padding:10px 14px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.tcard-h h3{font-size:12px;font-weight:600;color:#0f172a}
+.pills{display:flex;gap:4px;flex-wrap:wrap}
+.pill{padding:2px 8px;border-radius:10px;font-size:9px;font-weight:600;cursor:pointer;border:1px solid #cbd5e1;color:#64748b;background:transparent;white-space:nowrap}
+.pill.active{background:#d97706;color:#fff;border-color:#d97706}
+.ptbl{width:100%;border-collapse:collapse;font-size:10.5px}
+.ptbl thead th{text-align:left;padding:6px 8px;font-size:8px;text-transform:uppercase;letter-spacing:.4px;color:#94a3b8;border-bottom:1px solid #e2e8f0}
+.ptbl tbody td{padding:7px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+.ptbl tbody tr.pi-row{cursor:pointer;transition:background .1s}
+.ptbl tbody tr.pi-row:hover{background:#f8fafc}
+.ptbl .pi{font-weight:600;color:#0f172a}.ptbl .sub{font-size:9.5px;color:#94a3b8;margin-top:1px}
+.ok{color:#16a34a}.no{color:#dc2626}.wait{color:#94a3b8}
+.pbar{width:100%;height:3px;background:#e2e8f0;border-radius:2px;margin-top:3px}
+.pbar-f{height:100%;border-radius:2px}.pbar-f.full{background:#16a34a}.pbar-f.partial{background:#d97706}.pbar-f.zero{background:transparent}
+.month-tag{font-size:8px;font-weight:700;letter-spacing:.3px;margin-bottom:1px}
+.mt-oct{color:#ea580c}.mt-nov{color:#2563eb}.mt-dec{color:#7c3aed}.mt-sep{color:#0d9488}
+.mt-old{color:#6b7280}.mt-apr{color:#059669}.mt-may{color:#8b5cf6}.mt-jun{color:#0891b2}.mt-jul{color:#be185d}.mt-aug{color:#ca8a04}
+.mt-jan{color:#0369a1}.mt-feb{color:#9333ea}
+.pi-expand-chev{color:#94a3b8;font-size:9px;transition:transform .2s;display:inline-block;margin-left:4px}
+.pi-expand-chev.open{transform:rotate(90deg)}
+tr.pi-detail{display:none}
+tr.pi-detail.open{display:table-row}
+tr.pi-detail td{padding:6px 12px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+
+/* Freight */
+.frow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.fc{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.fc-top{display:flex;justify-content:space-between;margin-bottom:4px}.fc-mbl{font-size:10.5px;font-weight:600;color:#0f172a}.fc-amt{font-size:14px;font-weight:800;color:#dc2626}
+.fc-line{font-size:9.5px;color:#94a3b8;margin-top:2px}.fc-line strong{color:#64748b}
+.fc-warn{font-size:9.5px;color:#dc2626;margin-top:3px}
+.fc-ok{font-size:9.5px;color:#16a34a;margin-top:3px}
+.bank-note{margin-top:6px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:9px;color:#94a3b8}
+
+/* Order plan table */
+.order-tbl{width:100%;border-collapse:collapse;font-size:10.5px;margin-top:8px}
+.order-tbl thead th{text-align:left;padding:5px 8px;font-size:8px;text-transform:uppercase;letter-spacing:.4px;color:#94a3b8;border-bottom:1px solid #e2e8f0}
+.order-tbl tbody td{padding:5px 8px;border-bottom:1px solid #f1f5f9;color:#475569}
+.order-tbl .cnum{font-weight:700;color:#7c3aed}
+
+/* Charts */
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chart-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.chart-card h3{font-size:11px;font-weight:600;color:#0f172a;margin-bottom:8px}
+.chart-box{position:relative;height:170px}
+
+/* New payment terms banner */
+.terms-banner{margin-top:10px;padding:10px 14px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;font-size:10px;color:#92400e;line-height:1.5}
+.terms-banner strong{color:#78350f}
+
+/* Sales mode — hide financials */
+body.sales-mode .admin-only{display:none!important}
+body.sales-mode .ptbl thead th:nth-child(3),
+body.sales-mode .ptbl thead th:nth-child(4),
+body.sales-mode .ptbl thead th:nth-child(5),
+body.sales-mode .ptbl tbody td:nth-child(3),
+body.sales-mode .ptbl tbody td:nth-child(4),
+body.sales-mode .ptbl tbody td:nth-child(5){display:none!important}
+body.sales-mode .dtbl thead th:nth-child(4),
+body.sales-mode .dtbl thead th:nth-child(5),
+body.sales-mode .dtbl tbody td:nth-child(4),
+body.sales-mode .dtbl tbody td:nth-child(5){display:none!important}
+body.sales-mode .dl-right{display:none!important}
+body.sales-mode .card-right .badge{display:none!important}
+body.sales-mode .dl-sub2{display:none!important}
+body.sales-mode .fc-amt{display:none!important}
+body.sales-mode .dg .fin{display:none!important}
+
+/* Responsive */
+@media(max-width:800px){
+  .sidebar{display:none}
+  .topbar,.content{margin-left:0}
+  .dl-strip{flex-direction:column}.dl{min-width:unset}
+  .chart-row{grid-template-columns:1fr}.frow{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="login-gate">
+  <div class="login-box">
+    <div class="lb-logo">EURO<span>MOTO</span></div>
+    <div class="lb-sub">Import Operations Dashboard</div>
+    <input type="email" id="em-input" placeholder="Correo" onkeydown="if(event.key==='Enter')document.getElementById('pw-input').focus()">
+    <input type="password" id="pw-input" placeholder="Contraseña" onkeydown="if(event.key==='Enter')doLogin()">
+    <button onclick="doLogin()">Entrar</button>
+    <div class="lb-err" id="pw-err"></div>
+  </div>
+</div>
+<div id="main-content" style="display:none">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sb-logo">EURO<span>MOTO</span></div>
+  <div class="sb-nav">
+    <a class="sb-link active" onclick="scrollTo2('sec-deadlines',this)"><span class="sb-icon">&#9200;</span>Deadlines</a>
+    <a class="sb-link" onclick="scrollTo2('sec-vessels',this)"><span class="sb-icon">&#9973;</span>Vessel Tracking</a>
+    <a class="sb-link admin-only" onclick="scrollTo2('sec-payments',this)"><span class="sb-icon">&#128179;</span>Payment Status</a>
+    <a class="sb-link admin-only" onclick="scrollTo2('sec-freight',this)"><span class="sb-icon">&#128666;</span>Sinotrans Freight</a>
+    <a class="sb-link" onclick="scrollTo2('sec-cargo',this)"><span class="sb-icon">&#128230;</span>Cargo Ready</a>
+    <a class="sb-link" onclick="scrollTo2('sec-order',this)"><span class="sb-icon">&#128220;</span>Jan/Feb Order</a>
+    <a class="sb-link admin-only" onclick="scrollTo2('sec-charts',this)"><span class="sb-icon">&#128200;</span>Charts</a>
+  </div>
+  <div class="sb-meta">Updated Dec 1 2026</div>
+</div>
+
+<div class="topbar"><div class="logo">EURO<span>MOTO</span> · Import Ops</div><div class="meta">Updated Dec 1 2026</div></div>
+<div class="content">
+
+<!-- ========== DEADLINES ========== -->
+<div class="sh" id="sec-deadlines">Deadlines</div>
+<div class="dl-list">
+  <!-- Active items -->
+  <div class="dl-row" style="background:#f0fdf4">
+    <div class="dl-dot green"></div>
+    <div class="dl-date" style="color:#16a34a">Nov 24</div>
+    <div class="dl-info"><div class="dl-title">ALIAGA EXPRESS 375E — PI 90858 (90 motos)</div><div class="dl-sub2">2 containers: ONEYNB6BCAV97500 + ONEYNB6BCDS06400 · ARRIVED Corinto Nov 24</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">Freight paid</div><span class="dl-tag done">ARRIVED</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot green"></div>
+    <div class="dl-date" style="color:#16a34a">Nov 24</div>
+    <div class="dl-info"><div class="dl-title">PI 901430 — 250 DUAL x50</div><div class="dl-sub2">100% $62,000 PAID · Balance $43,400 paid Nov 24 LAFISE · Awaiting shipment</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">$62,000 paid</div><span class="dl-tag done">PAID</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot green"></div>
+    <div class="dl-date" style="color:#16a34a">~Nov 22</div>
+    <div class="dl-info"><div class="dl-title">PI 90998 — 250 DUAL x50</div><div class="dl-sub2">ARRIVED Corinto · 100% paid</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">$62,000 paid</div><span class="dl-tag done">ARRIVED</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot blue pulse"></div>
+    <div class="dl-date" style="color:#2563eb">Dec 7</div>
+    <div class="dl-info"><div class="dl-title">PI 901326 — ORV x22</div><div class="dl-sub2">$98,860 PAID · BL 177YGSGSN1T009A · ONE SPLENDOUR 2646E ETD Dec 7 · Freight $6,900</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">$98,860 paid</div><span class="dl-tag ok">ETD DEC 7</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot green"></div>
+    <div class="dl-date" style="color:#16a34a">Nov 24</div>
+    <div class="dl-info"><div class="dl-title">PI 901431 — ORV x23</div><div class="dl-sub2">100% $91,030 PAID · Balance $63,721 paid Nov 24 LAFISE · CRD Nov 27 · Vessel TBD</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">$91,030 paid</div><span class="dl-tag done">PAID</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot green"></div>
+    <div class="dl-date" style="color:#16a34a">Dec 1</div>
+    <div class="dl-info"><div class="dl-title">Spare Parts 905813</div><div class="dl-sub2">MSC NATASHA XIII · PI 90859-1 · $19,755.50 PAID Dec 1 BAC</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">$19,756 paid</div><span class="dl-tag done">PAID</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot blue pulse"></div>
+    <div class="dl-date" style="color:#2563eb">~Dec 12</div>
+    <div class="dl-info"><div class="dl-title">MSC AURIGA UX644A — Hangzhou</div><div class="dl-sub2">PI 901268 · 450MT+675NK+675SR · 30 units</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">$104,980 paid</div><span class="dl-tag ok">IN TRANSIT</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot blue pulse"></div>
+    <div class="dl-date" style="color:#2563eb">~Dec 26</div>
+    <div class="dl-info"><div class="dl-title">MSC AAYA UX645A — Z10-4 GOLD x4</div><div class="dl-sub2">PI 90859-2 · ETA Corinto ~Dec 26-30</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">$54,000 paid</div><span class="dl-tag ok">IN TRANSIT</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot blue pulse"></div>
+    <div class="dl-date" style="color:#2563eb">~Late Dec</div>
+    <div class="dl-info"><div class="dl-title">ONE SIMPLICITY — Chongqing DUALs</div><div class="dl-sub2">PI 901268 · 250 DUAL x50 · Sailing</div></div>
+    <div class="dl-right"><div class="dl-amt2 paid">$63,500 paid</div><span class="dl-tag ok">SAILING</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot grey"></div>
+    <div class="dl-date">Dec TBD</div>
+    <div class="dl-info"><div class="dl-title">December Orders — 6 containers</div><div class="dl-sub2">PI 901617 Motos + PI 901618 ORV · 104 units</div></div>
+    <div class="dl-right"><div class="dl-amt2 due">$138,288</div><span class="dl-tag warn">DEPOSITS</span></div>
+  </div>
+  <div class="dl-row">
+    <div class="dl-dot grey"></div>
+    <div class="dl-date">Jan/Feb</div>
+    <div class="dl-info"><div class="dl-title">Jan/Feb 2027 — 5 containers</div><div class="dl-sub2">PI 901889 + 901890 · L/C payment option</div></div>
+    <div class="dl-right"><div class="dl-amt2 pend">30% TBD</div><span class="dl-tag new">NEW</span></div>
+  </div>
+
+  <!-- Archived / Done -->
+  <div class="dl-hist-hdr" onclick="toggleDlHist()"><span class="dl-hist-chev" id="dl-hist-icon">&#9654;</span> Historial (Done)</div>
+  <div class="dl-hist-section" id="dl-history">
+    <div class="dl-row">
+      <div class="dl-dot green"></div>
+      <div class="dl-date">Nov 18</div>
+      <div class="dl-info"><div class="dl-title">PI 901326 — ORV x22</div><div class="dl-sub2">$98,860 paid via LAFISE LCR</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$98,860</div><span class="dl-tag done">PAID</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot green"></div>
+      <div class="dl-date">Nov 17</div>
+      <div class="dl-info"><div class="dl-title">Freight ONEYNB6BCAV97500</div><div class="dl-sub2">$8,665 paid via BAC · Shipment arrived Nov 3</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$8,665</div><span class="dl-tag done">PAID</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot green"></div>
+      <div class="dl-date">Nov 11</div>
+      <div class="dl-info"><div class="dl-title">Freight ONEYNB6BCDS06400</div><div class="dl-sub2">$7,265 paid via BAC · Ref S89786</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$7,265</div><span class="dl-tag done">PAID</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot green"></div>
+      <div class="dl-date">Nov 4</div>
+      <div class="dl-info"><div class="dl-title">PI 90859-2 — Z10-4 GOLD x4</div><div class="dl-sub2">$54,000 paid via LAFISE · Ref 152925054 · Now in transit</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$54,000</div><span class="dl-tag done">PAID</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot green"></div>
+      <div class="dl-date">Nov 4</div>
+      <div class="dl-info"><div class="dl-title">Freight 177YGSGSN8A478A</div><div class="dl-sub2">$7,650 paid · Ref S87754</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$7,650</div><span class="dl-tag done">PAID</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">Oct 30</div>
+      <div class="dl-info"><div class="dl-title">MSC AURIGA — Hangzhou shipped</div><div class="dl-sub2">PI 901268 · 450MT+675NK+675SR</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$104,980</div><span class="dl-tag hist">SHIPPED</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">Oct 23</div>
+      <div class="dl-info"><div class="dl-title">PI 901268 — Chongqing shipped</div><div class="dl-sub2">250 DUAL x50 · ONE SIMPLICITY</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$63,500</div><span class="dl-tag hist">SHIPPED</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">Oct 9</div>
+      <div class="dl-info"><div class="dl-title">PI 90998 — 250 DUAL x50 shipped</div><div class="dl-sub2">ETD Ningbo</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$62,000</div><span class="dl-tag hist">SHIPPED</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">Oct 2</div>
+      <div class="dl-info"><div class="dl-title">PI 90859-1 — ORV shipped</div><div class="dl-sub2">MSC NATASHA XIII · Arrived Nov 9</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$52,190</div><span class="dl-tag hist">SHIPPED</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">Aug 21</div>
+      <div class="dl-info"><div class="dl-title">PI 90858 — 90 motos</div><div class="dl-sub2">250DUAL+230DUAL+250NK+250SR</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$116,700</div><span class="dl-tag hist">SHIPPED</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">Aug 7</div>
+      <div class="dl-info"><div class="dl-title">PI 90646 — 74 motos</div><div class="dl-sub2">250DUAL+250SR+250NK+500SR+675NK</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$123,448</div><span class="dl-tag hist">SHIPPED</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">Jun</div>
+      <div class="dl-info"><div class="dl-title">PI 90502 — 250 DUAL x50</div><div class="dl-sub2">Delivered</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$60,500</div><span class="dl-tag hist">DELIVERED</span></div>
+    </div>
+    <div class="dl-row">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">May</div>
+      <div class="dl-info"><div class="dl-title">PI 90330 — 74 mixed motos</div><div class="dl-sub2">Delivered</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$133,540</div><span class="dl-tag hist">DELIVERED</span></div>
+    </div>
+    <div class="dl-row" style="border-bottom:none">
+      <div class="dl-dot grey"></div>
+      <div class="dl-date">Apr</div>
+      <div class="dl-info"><div class="dl-title">PI 90088 — 250SR+250NK</div><div class="dl-sub2">Delivered</div></div>
+      <div class="dl-right"><div class="dl-amt2 paid">$132,340</div><span class="dl-tag hist">DELIVERED</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== ACTIVE VESSEL TRACKING ========== -->
+<div class="sh" id="sec-vessels">Active Vessel Tracking</div>
+
+<!-- MSC AAYA — Z10-4 GOLD IN TRANSIT (NEW) -->
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left">
+      <div class="dot transit"></div>
+      <div><div class="card-title">MSC AAYA UX645A — Z10-4 GOLD x4</div><div class="card-sub">PI 90859-2 · BL 177YGSGSN1T006A · Container MSMU8143597</div></div>
+    </div>
+    <div class="card-right">
+      <div class="eta-lbl">ETA Corinto</div><div class="eta">~Dec 26-30</div>
+      <div class="badge b-transit">In Transit</div>
+    </div>
+    <span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="route">
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd done"></div><div class="seg active"></div>
+      <div class="rd cur"></div><div class="seg future"></div>
+      <div class="rd fut"></div>
+    </div>
+    <div class="route-labels"><span>Ningbo<br>Nov 14 ETD</span><span>Pacific<br>En route</span><span>Panama<br>~Dec 15</span><span>Corinto<br>~Dec 26-30</span></div>
+    <div class="dg">
+      <div><div class="l">BL Number</div><div class="v">177YGSGSN1T006A</div></div>
+      <div><div class="l">Vessel</div><div class="v">MSC AAYA UX645A</div></div>
+      <div><div class="l">Container</div><div class="v">MSMU8143597 · 40HC</div></div>
+      <div><div class="l">ETD</div><div class="v">Nov 14 (departed)</div></div>
+      <div><div class="l">ETA Corinto</div><div class="v">~Dec 26-30</div></div>
+      <div class="fin"><div class="l">Payment</div><div class="v ok">100% $54,000 PAID</div></div>
+      <div class="fin"><div class="l">Freight</div><div class="v">~$7,650 (debit note pending)</div></div>
+    </div>
+    <table class="dtbl">
+      <thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>
+        <tr><td class="model">Z10-4 GOLD (CF1000SZ-L)</td><td>Nebula Black</td><td>3</td><td>$13,500</td><td class="amt">$40,500</td></tr>
+        <tr><td class="model">Z10-4 GOLD (CF1000SZ-L)</td><td>Lava Orange</td><td>1</td><td>$13,500</td><td class="amt">$13,500</td></tr>
+        <tr><td class="model" style="color:#f59e0b">ATV Spare Parts</td><td>-</td><td>-</td><td>-</td><td class="amt">included</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ALIAGA EXPRESS — PI 90858 ARRIVED NOV 24 -->
+<div class="card" style="border-color:#86efac">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left">
+      <div class="dot shipped"></div>
+      <div><div class="card-title">ALIAGA EXPRESS 375E — PI 90858 (Aug Motos)</div><div class="card-sub">2 containers · 90 units · ARRIVED Corinto Nov 24</div></div>
+    </div>
+    <div class="card-right">
+      <div class="eta-lbl">Arrived</div><div class="eta" style="color:#16a34a">Nov 24</div>
+      <div class="badge b-shipped">Arrived</div>
+    </div>
+    <span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="route">
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd done"></div>
+    </div>
+    <div class="route-labels"><span>Ningbo<br>Aug/Sep</span><span>LA / Manzanillo<br>Transship</span><span>Lazaro Cardenas<br>Arrived</span><span>Corinto<br>Nov 24 ✓</span></div>
+    <div class="dg">
+      <div><div class="l">Container 1</div><div class="v">ONEYNB6BCAV97500 · TIIU7846525</div></div>
+      <div><div class="l">Container 2</div><div class="v">ONEYNB6BCDS06400 · TIIU7840656</div></div>
+      <div><div class="l">Carrier</div><div class="v">ONE Line · ALIAGA EXPRESS 375E</div></div>
+      <div><div class="l">Port</div><div class="v">Corinto, Nicaragua</div></div>
+      <div><div class="l">Dispatch</div><div class="v">DUCA-T filed · Own transport to Managua</div></div>
+      <div class="fin"><div class="l">Freight</div><div class="v ok">PAID ($8,665 + $7,265)</div></div>
+      <div class="fin"><div class="l">Cargo Payment</div><div class="v ok">100% $116,700 PAID</div></div>
+    </div>
+    <table class="dtbl">
+      <thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>
+        <tr><td class="model">250 DUAL Cab</td><td>Polar White x30, Grey x5, Green x5</td><td>40</td><td>$1,210</td><td class="amt">$48,400</td></tr>
+        <tr><td class="model">230 DUAL Cab</td><td>Grey</td><td>10</td><td>$850</td><td class="amt">$8,500</td></tr>
+        <tr><td class="model">250NK Lite ABS EFI</td><td>Blue x10, Red x10</td><td>20</td><td>$1,430</td><td class="amt">$28,600</td></tr>
+        <tr><td class="model">250SR Lite EFI ABS</td><td>Blue x10, Black/Red x10</td><td>20</td><td>$1,560</td><td class="amt">$31,200</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PI 901326 — SHIPPING DEC 7 -->
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left">
+      <div class="dot transit"></div>
+      <div><div class="card-title">PI 901326 — ORV x22 (Shipping Dec 7)</div><div class="card-sub"><span class="admin-only">PAID $98,860 · </span>BL 177YGSGSN1T009A · ONE SPLENDOUR 2646E · ETD Dec 7</div></div>
+    </div>
+    <div class="card-right">
+      <div class="eta-lbl">ETD</div><div class="eta">Dec 7</div>
+      <div class="badge b-transit">Shipping</div>
+    </div>
+    <span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="dg">
+      <div><div class="l">PI</div><div class="v">901326</div></div>
+      <div><div class="l">Contract</div><div class="v">26NI-S-EM905323, 26NI-S-EM905323-1</div></div>
+      <div><div class="l">BL Number</div><div class="v">177YGSGSN1T009A</div></div>
+      <div class="fin"><div class="l">Payment</div><div class="v ok">100% $98,860 PAID Nov 18 LAFISE</div></div>
+      <div><div class="l">Vessel</div><div class="v">ONE SPLENDOUR / 2646E</div></div>
+      <div><div class="l">ETD</div><div class="v">Dec 7 · Port: Ningbo → Parod → Corinto</div></div>
+      <div><div class="l">Container</div><div class="v">1×40HQ</div></div>
+      <div class="fin"><div class="l">Freight</div><div class="v">$6,850 + $50 ins = $6,900</div></div>
+      <div><div class="l">Manufacturing</div><div class="v ok">Complete ✓</div></div>
+    </div>
+    <table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody>
+      <tr><td class="model">CFORCE 400 S</td><td>Blue</td><td>4</td><td>$3,300</td><td class="amt">$13,200</td></tr>
+      <tr><td class="model">CFORCE 400 L</td><td>Grey x4, Blue x4</td><td>8</td><td>$3,815-3,865</td><td class="amt">$30,720</td></tr>
+      <tr><td class="model">CFORCE 600 S</td><td>Red x3, Blue x1</td><td>4</td><td>$4,750</td><td class="amt">$19,000</td></tr>
+      <tr><td class="model">CFORCE 600 L</td><td>Red</td><td>2</td><td>$4,850</td><td class="amt">$9,700</td></tr>
+      <tr><td class="model">CFORCE 800 Touring</td><td>Grey x1, Red x3</td><td>4</td><td>$6,560</td><td class="amt">$26,240</td></tr>
+    </tbody></table>
+  </div>
+</div>
+
+<!-- MSC NATASHA — ARRIVED -->
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left">
+      <div class="dot shipped"></div>
+      <div><div class="card-title">MSC NATASHA XIII</div><div class="card-sub">PI 90859-1 · BL MEDUAFI56810 · ORV + Spare Parts</div></div>
+    </div>
+    <div class="card-right">
+      <div class="eta-lbl">ETA Corinto</div><div class="eta">Nov 9</div>
+      <div class="badge b-shipped">Arrived</div>
+    </div>
+    <span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="route">
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd done"></div>
+    </div>
+    <div class="route-labels"><span>Ningbo<br>Oct 2</span><span>Pacific</span><span>Panama<br>~Nov 2</span><span>Corinto<br>Nov 9</span></div>
+    <div class="dg">
+      <div><div class="l">BL Number</div><div class="v">MEDUAFI56810</div></div>
+      <div><div class="l">Container</div><div class="v">FFAU3797863 · 40HC</div></div>
+      <div><div class="l">Invoice</div><div class="v">26CFTTS-905813</div></div>
+      <div><div class="l">Transship</div><div class="v">Rodman, Panama</div></div>
+      <div class="fin"><div class="l">Vehicle Payment</div><div class="v ok">30% $26,639 + 70% $25,551 PAID</div></div>
+      <div class="fin"><div class="l">Spare Parts</div><div class="v ok">$19,756 PAID Dec 1 BAC (credit $2,000)</div></div>
+    </div>
+    <table class="dtbl">
+      <thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>
+        <tr><td class="model">CFORCE 400 S (CF400AZ-7S)</td><td>Grey</td><td>2</td><td>$3,250</td><td class="amt">$6,500</td></tr>
+        <tr><td class="model">CFORCE 400 S (CF400AZ-7S)</td><td>Green</td><td>1</td><td>$3,250</td><td class="amt">$3,250</td></tr>
+        <tr><td class="model">CFORCE 400 S (CF400AZ-7S)</td><td>Blue</td><td>3</td><td>$3,300</td><td class="amt">$9,900</td></tr>
+        <tr><td class="model">CFORCE 400 L (CF400AZ-7L)</td><td>Grey</td><td>2</td><td>$3,815</td><td class="amt">$7,630</td></tr>
+        <tr><td class="model">CFORCE 400 L (CF400AZ-7L)</td><td>Blue</td><td>2</td><td>$3,865</td><td class="amt">$7,730</td></tr>
+        <tr><td class="model">CFORCE 400 L (CF400AZ-7L)</td><td>Green</td><td>1</td><td>$3,865</td><td class="amt">$3,865</td></tr>
+        <tr><td class="model">CFORCE 600 S (CF650AZ-S)</td><td>Red</td><td>1</td><td>$4,750</td><td class="amt">$4,750</td></tr>
+        <tr><td class="model">CFORCE 600 S (CF650AZ-S)</td><td>Blue</td><td>1</td><td>$4,750</td><td class="amt">$4,750</td></tr>
+        <tr><td class="model" style="color:#f59e0b">Spare Parts</td><td>-</td><td>-</td><td>-</td><td class="amt" style="color:#22c55e">$21,756 ✓</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PI 90998 Sep DUALs — ARRIVED -->
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left">
+      <div class="dot shipped"></div>
+      <div><div class="card-title">PI 90998 — 250 DUAL x50 (Sep)</div><div class="card-sub">BL MEDUAFI46969 · ARRIVED Corinto</div></div>
+    </div>
+    <div class="card-right">
+      <div class="eta-lbl">Arrived</div><div class="eta" style="color:#16a34a">~Nov 22</div>
+      <div class="badge b-shipped">Arrived</div>
+    </div>
+    <span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="dg">
+      <div><div class="l">BL</div><div class="v">MEDUAFI46969</div></div>
+      <div><div class="l">Invoice</div><div class="v">26CFTTS-905759</div></div>
+      <div><div class="l">ETD</div><div class="v">Oct 9</div></div>
+      <div class="fin"><div class="l">Payment</div><div class="v ok">30% $18,600 + 70% $43,400 PAID</div></div>
+    </div>
+    <table class="dtbl">
+      <thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>
+        <tr><td class="model">250 DUAL Cab</td><td>Polar White</td><td>35</td><td>$1,210</td><td class="amt">$42,350</td></tr>
+        <tr><td class="model">250 DUAL Cab</td><td>Tundra Grey</td><td>5</td><td>$1,210</td><td class="amt">$6,050</td></tr>
+        <tr><td class="model">250 DUAL EFI ABS</td><td>Polar White</td><td>10</td><td>$1,360</td><td class="amt">$13,600</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PI 901268 Chongqing DUALs — SAILING -->
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left">
+      <div class="dot transit"></div>
+      <div><div class="card-title">PI 901268 — 250 DUAL x50 (Oct Chongqing)</div><div class="card-sub">BL 177YGSGSN1T000A · ONE SIMPLICITY / 2643E</div></div>
+    </div>
+    <div class="card-right">
+      <div class="eta-lbl">ETA Corinto</div><div class="eta">~Late Dec</div>
+      <div class="badge b-transit">Sailing</div>
+    </div>
+    <span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="route">
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd cur"></div><div class="seg active"></div>
+      <div class="rd fut"></div>
+    </div>
+    <div class="route-labels"><span>Chongqing<br>Rail</span><span>Ningbo<br>Nov 8 ETD</span><span>Pacific<br>En route</span><span>Corinto<br>~late Dec</span></div>
+    <div class="dg">
+      <div><div class="l">BL Number</div><div class="v">177YGSGSN1T000A</div></div>
+      <div><div class="l">Vessel</div><div class="v">ONE SIMPLICITY / 2643E</div></div>
+      <div><div class="l">ETD</div><div class="v">Nov 8 (sailed)</div></div>
+      <div><div class="l">ETA Corinto</div><div class="v">~late December</div></div>
+      <div class="fin"><div class="l">Payment</div><div class="v ok">100% $63,500 PAID</div></div>
+      <div class="fin"><div class="l">Freight</div><div class="v">$8,700/40HQ (Chongqing rail)</div></div>
+    </div>
+    <table class="dtbl">
+      <thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>
+        <tr><td class="model">250 DUAL Cab</td><td>Polar White</td><td>25</td><td>$1,210</td><td class="amt">$30,250</td></tr>
+        <tr><td class="model">250 DUAL Cab</td><td>Tundra Grey</td><td>5</td><td>$1,210</td><td class="amt">$6,050</td></tr>
+        <tr><td class="model">250 DUAL EFI ABS</td><td>Polar White</td><td>15</td><td>$1,360</td><td class="amt">$20,400</td></tr>
+        <tr><td class="model">250 DUAL EFI ABS</td><td>Green</td><td>2</td><td>$1,360</td><td class="amt">$2,720</td></tr>
+        <tr><td class="model">250 DUAL EFI ABS</td><td>Tundra Grey</td><td>3</td><td>$1,360</td><td class="amt">$4,080</td></tr>
+        <tr><td class="model" style="color:#f59e0b">Spare Parts</td><td>-</td><td>-</td><td>-</td><td class="amt">$2,215</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PI 901268 Hangzhou — IN TRANSIT (MSC AURIGA) -->
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left">
+      <div class="dot transit"></div>
+      <div><div class="card-title">MSC AURIGA UX644A — Hangzhou (450MT+675NK+675SR)</div><div class="card-sub">PI 901268 · BL 177YGSGSN8A491A · 100% paid</div></div>
+    </div>
+    <div class="card-right">
+      <div class="eta-lbl">ETA Corinto</div><div class="eta">~Dec 12</div>
+      <div class="badge b-transit">In Transit</div>
+    </div>
+    <span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="route">
+      <div class="rd done"></div><div class="seg done"></div>
+      <div class="rd cur"></div><div class="seg active"></div>
+      <div class="rd fut"></div><div class="seg future"></div>
+      <div class="rd fut"></div>
+    </div>
+    <div class="route-labels"><span>Ningbo<br>Oct 30</span><span>Pacific<br>En route</span><span>Panama<br>~Nov 25</span><span>Corinto<br>~Dec 12</span></div>
+    <div class="dg">
+      <div><div class="l">BL Number</div><div class="v">177YGSGSN8A491A</div></div>
+      <div><div class="l">Vessel</div><div class="v">MSC AURIGA UX644A</div></div>
+      <div><div class="l">Container</div><div class="v">MSNU6653342 · 40HC</div></div>
+      <div><div class="l">Transship</div><div class="v">Rodman, Panama (Parod)</div></div>
+      <div><div class="l">ETD Ningbo</div><div class="v">Oct 30</div></div>
+      <div class="fin"><div class="l">Freight</div><div class="v">$7,600 + $50 ins = $7,650</div></div>
+      <div class="fin"><div class="l">30% Deposit</div><div class="v ok">$31,494 PAID</div></div>
+      <div class="fin"><div class="l">70% Balance</div><div class="v ok">$73,486 PAID</div></div>
+    </div>
+    <table class="dtbl">
+      <thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>
+        <tr><td class="model">450MT Low Fender T-box</td><td>Nebula Black</td><td>3</td><td>$3,330</td><td class="amt">$9,990</td></tr>
+        <tr><td class="model">450MT Low Fender T-box</td><td>Aerolite Grey</td><td>3</td><td>$3,330</td><td class="amt">$9,990</td></tr>
+        <tr><td class="model">450MT Low Fender T-box</td><td>Zephyr Blue</td><td>3</td><td>$3,330</td><td class="amt">$9,990</td></tr>
+        <tr><td class="model">450MT High Fender T-box</td><td>Nebula Black</td><td>2</td><td>$3,330</td><td class="amt">$6,660</td></tr>
+        <tr><td class="model">450MT High Fender T-box</td><td>Aerolite Grey</td><td>2</td><td>$3,330</td><td class="amt">$6,660</td></tr>
+        <tr><td class="model">450MT High Fender T-box</td><td>Zephyr Blue</td><td>1</td><td>$3,330</td><td class="amt">$3,330</td></tr>
+        <tr><td class="model">675NK with T-box</td><td>Champion Blue</td><td>7</td><td>$3,460</td><td class="amt">$24,220</td></tr>
+        <tr><td class="model">675NK with T-box</td><td>Nebula Black</td><td>2</td><td>$3,460</td><td class="amt">$6,920</td></tr>
+        <tr><td class="model">675NK with T-box</td><td>Nebula White</td><td>1</td><td>$3,460</td><td class="amt">$3,460</td></tr>
+        <tr><td class="model">675SR-R with T-box</td><td>Tundra Grey</td><td>3</td><td>$3,960</td><td class="amt">$11,880</td></tr>
+        <tr><td class="model">675SR-R with T-box</td><td>Carbon Black</td><td>3</td><td>$3,960</td><td class="amt">$11,880</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ========== CFMOTO PAYMENT STATUS ========== -->
+<div class="sh admin-only" id="sec-payments">CFMOTO Payment Status</div>
+<div class="tcard admin-only">
+  <div class="tcard-h">
+    <h3>Proforma Invoices — 30% / 70% Split</h3>
+    <div class="pills">
+      <span class="pill" onclick="filterPI('all',this)">All</span>
+      <span class="pill active" onclick="filterPI('current',this)">Current</span>
+      <span class="pill" onclick="filterPI('hist',this)">History</span>
+      <span class="pill" onclick="filterPI('aug',this)">Aug</span>
+      <span class="pill" onclick="filterPI('sep',this)">Sep</span>
+      <span class="pill" onclick="filterPI('oct',this)">Oct</span>
+      <span class="pill" onclick="filterPI('nov',this)">Nov</span>
+      <span class="pill" onclick="filterPI('dec',this)">Dec</span>
+      <span class="pill" onclick="filterPI('jan',this)">Jan</span>
+      <span class="pill" onclick="filterPI('feb',this)">Feb</span>
+    </div>
+  </div>
+  <table class="ptbl">
+    <thead><tr><th>PI</th><th>Description</th><th>30% Deposit</th><th>70% Balance</th><th>Total</th><th>Status</th></tr></thead>
+    <tbody id="pi-tbody">
+      <!-- HISTORICAL — Oct 2025 -->
+      <tr data-m="hist" data-s="delivered" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-old">OCT '25</div><div class="pi">471140-2 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto+Parts</div></td><td>250NK x2 + Spare Parts</td><td><span class="ok">$31,209</span></td><td><span class="ok">$72,821</span></td><td>$104,030<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Delivered</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250NK ABS</td><td>Black</td><td>2</td><td>$2,000</td><td class="amt">$4,000</td></tr>
+        <tr><td class="model" style="color:#f59e0b">Spare Parts</td><td>-</td><td>-</td><td>-</td><td class="amt">$100,030</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- Mar 2026 -->
+      <tr data-m="hist" data-s="delivered" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-old">MAR '26</div><div class="pi">471847 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto</div></td><td>450MT x10 450NK x6 750SR x4 1000MTX x2 250SR x20 300SR x10 450SR x4 300NK x50</td><td><span class="ok">$29,850</span></td><td><span class="ok">$69,650</span></td><td>$269,150<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Delivered</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">450MT Low Fender</td><td>Blue x5, Black x5</td><td>10</td><td>$3,330</td><td class="amt">$33,300</td></tr>
+        <tr><td class="model">450NK</td><td>Black x3, White x3</td><td>6</td><td>$2,930</td><td class="amt">$17,580</td></tr>
+        <tr><td class="model">750SR-S</td><td>Black x2, White x2</td><td>4</td><td>$4,560</td><td class="amt">$18,240</td></tr>
+        <tr><td class="model">1000MT-X</td><td>Grey x1, Green x1</td><td>2</td><td>$5,950</td><td class="amt">$11,900</td></tr>
+        <tr><td class="model">250SR FUN</td><td>White</td><td>20</td><td>$1,690</td><td class="amt">$33,800</td></tr>
+        <tr><td class="model">300SR</td><td>Grey</td><td>10</td><td>$2,230</td><td class="amt">$22,300</td></tr>
+        <tr><td class="model">450SR-S</td><td>Green</td><td>4</td><td>$3,380</td><td class="amt">$13,520</td></tr>
+        <tr><td class="model">300NK</td><td>-</td><td>50</td><td>$1,990</td><td class="amt">$99,500</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- Apr 2026 -->
+      <tr data-m="hist" data-s="delivered" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-apr">APR</div><div class="pi">90088 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto 2x40HQ</div></td><td>250SR FUN x36 + 250NK Lite x50</td><td><span class="ok">$39,702</span></td><td><span class="ok">$92,638</span></td><td>$132,340<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Delivered</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250SR FUN</td><td>White</td><td>18</td><td>$1,690</td><td class="amt">$30,420</td></tr>
+        <tr><td class="model">250SR FUN</td><td>Black</td><td>18</td><td>$1,690</td><td class="amt">$30,420</td></tr>
+        <tr><td class="model">250NK Lite ABS EFI</td><td>Blue</td><td>25</td><td>$1,430</td><td class="amt">$35,750</td></tr>
+        <tr><td class="model">250NK Lite ABS EFI</td><td>Red</td><td>25</td><td>$1,430</td><td class="amt">$35,750</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- May 2026 -->
+      <tr data-m="hist" data-s="delivered" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-may">MAY</div><div class="pi">90330 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto 2x40HQ</div></td><td>250SR x20 250DUAL x10 250NK x32 450MT x4 450SR x4 675NK x2 C800 x2</td><td><span class="ok">$40,062</span></td><td><span class="ok">$93,478</span></td><td>$133,540<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Delivered</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250SR Lite EFI ABS</td><td>Zephyr Blue x10, Black/Red x10</td><td>20</td><td>$1,560</td><td class="amt">$31,200</td></tr>
+        <tr><td class="model">250DUAL Cab</td><td>Polar White x5, Grey x5</td><td>10</td><td>$1,210</td><td class="amt">$12,100</td></tr>
+        <tr><td class="model">250NK Lite</td><td>Blue x16, Red x16</td><td>32</td><td>$1,330-1,430</td><td class="amt">$43,560</td></tr>
+        <tr><td class="model">450MT Low Fender T-box</td><td>Blue x2, Black x2</td><td>4</td><td>$3,330</td><td class="amt">$13,320</td></tr>
+        <tr><td class="model">450SR-S with T-box</td><td>White x2, Black x2</td><td>4</td><td>$3,380</td><td class="amt">$13,520</td></tr>
+        <tr><td class="model">675NK with T-box</td><td>Grey</td><td>2</td><td>$3,460</td><td class="amt">$6,920</td></tr>
+        <tr><td class="model">CFORCE 800 Touring</td><td>Granite Ridge</td><td>2</td><td>$6,460</td><td class="amt">$12,920</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- Jun 2026 -->
+      <tr data-m="hist" data-s="delivered" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-jun">JUN</div><div class="pi">90502 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto 1x40HQ</div></td><td>250 DUAL x50</td><td><span class="ok">$18,150</span></td><td><span class="ok">$42,350</span></td><td>$60,500<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Delivered</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250DUAL Cab</td><td>Polar White</td><td>40</td><td>$1,210</td><td class="amt">$48,400</td></tr>
+        <tr><td class="model">250DUAL Cab</td><td>Tundra Grey</td><td>5</td><td>$1,210</td><td class="amt">$6,050</td></tr>
+        <tr><td class="model">250DUAL Cab</td><td>Green</td><td>5</td><td>$1,210</td><td class="amt">$6,050</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- Jul 2026 -->
+      <tr data-m="hist" data-s="delivered" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-jul">JUL</div><div class="pi">90646 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto 2x40HQ</div></td><td>250DUAL x50 250SR x10 250NK x10 500SR x2 675NK x2</td><td><span class="ok">$36,300</span></td><td><span class="ok">$87,148</span></td><td>$123,448<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Delivered</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250DUAL Cab</td><td>Polar White x40, Grey x5, Green x5</td><td>50</td><td>$1,210</td><td class="amt">$60,500</td></tr>
+        <tr><td class="model">250SR Lite EFI ABS</td><td>Black/Red</td><td>10</td><td>$1,560</td><td class="amt">$15,600</td></tr>
+        <tr><td class="model">250NK Lite ABS EFI</td><td>Red</td><td>10</td><td>$1,430</td><td class="amt">$14,300</td></tr>
+        <tr><td class="model">500SR T-box</td><td>White x1, Grey x1</td><td>2</td><td>$3,860</td><td class="amt">$7,720</td></tr>
+        <tr><td class="model">675NK T-box</td><td>White x1, Grey x1</td><td>2</td><td>$3,460</td><td class="amt">$6,920</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- AUG 2026 -->
+      <tr data-m="aug" data-s="delivered" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-aug">AUG</div><div class="pi">90858 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto 2x40HQ</div></td><td>250DUAL x40 230DUAL x10 250NK x20 250SR x20</td><td><span class="ok">$35,010</span></td><td><span class="ok">$81,690</span></td><td>$116,700<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Arrived</span><br><span class="sub">Nov 24</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250DUAL Cab</td><td>Polar White x30, Grey x5, Green x5</td><td>40</td><td>$1,210</td><td class="amt">$48,400</td></tr>
+        <tr><td class="model">230DUAL Cab</td><td>Grey</td><td>10</td><td>$850</td><td class="amt">$8,500</td></tr>
+        <tr><td class="model">250NK Lite ABS EFI</td><td>Blue x10, Red x10</td><td>20</td><td>$1,430</td><td class="amt">$28,600</td></tr>
+        <tr><td class="model">250SR Lite EFI ABS</td><td>Blue x10, Black/Red x10</td><td>20</td><td>$1,560</td><td class="amt">$31,200</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- SEP 2026 -->
+      <tr data-m="sep" data-s="delivered" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-sep">SEP</div><div class="pi">90998 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto</div></td><td>250 DUAL x50</td><td><span class="ok">$18,600</span></td><td><span class="ok">$43,400</span></td><td>$62,000<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Arrived</span><br><span class="sub">~Nov 22</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250DUAL Cab</td><td>Polar White</td><td>35</td><td>$1,210</td><td class="amt">$42,350</td></tr>
+        <tr><td class="model">250DUAL Cab</td><td>Tundra Grey</td><td>5</td><td>$1,210</td><td class="amt">$6,050</td></tr>
+        <tr><td class="model">250DUAL EFI ABS</td><td>Polar White</td><td>10</td><td>$1,360</td><td class="amt">$13,600</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- OCT onwards -->
+      <tr data-m="oct" data-s="transit" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-oct">OCT</div><div class="pi">90859-1 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">ORV</div></td><td>CFORCE 400/600 x12 + Spares</td><td><span class="ok">$26,639</span></td><td><span class="ok">$25,551</span><br><span class="sub ok">Spares $19,756 PAID Dec 1</span></td><td>$71,106<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Arrived</span><br><span class="sub">Nov 9</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">CFORCE 400 S</td><td>Grey x2, Green x1, Blue x3</td><td>6</td><td>$3,250-3,300</td><td class="amt">$19,650</td></tr>
+        <tr><td class="model">CFORCE 400 L</td><td>Grey x2, Blue x2, Green x1</td><td>5</td><td>$3,815-3,865</td><td class="amt">$19,175</td></tr>
+        <tr><td class="model">CFORCE 600 S</td><td>Red x1, Blue x1</td><td>2</td><td>$4,750</td><td class="amt">$9,500</td></tr>
+        <tr><td class="model" style="color:#f59e0b">Spare Parts</td><td>-</td><td>-</td><td>-</td><td class="amt" style="color:#22c55e">$21,756 ✓</td></tr>
+      </tbody></table></td></tr>
+
+      <tr data-m="oct" data-s="shipped" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-oct">OCT</div><div class="pi">901268 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto-CQ</div></td><td>250 DUAL x50 + Spares</td><td colspan="2"><span class="ok">100% $63,500</span></td><td>$63,500<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Sailing Nov 8</span><br><span class="sub">BL 177YGSGSN1T000A</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250DUAL Cab</td><td>Polar White x25, Grey x5</td><td>30</td><td>$1,210</td><td class="amt">$36,300</td></tr>
+        <tr><td class="model">250DUAL EFI ABS</td><td>White x15, Green x2, Grey x3</td><td>20</td><td>$1,360</td><td class="amt">$27,200</td></tr>
+      </tbody></table></td></tr>
+
+      <tr data-m="oct" data-s="transit" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-oct">OCT</div><div class="pi">901268 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto-HZ</div></td><td>450MT x14 + 675NK x10 + 675SR x6</td><td><span class="ok">$31,494</span></td><td><span class="ok">$73,486</span></td><td>$104,980<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">In Transit</span><br><span class="sub">ETA ~Dec 12</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">450MT Low Fender T-box</td><td>Black x3, Grey x3, Blue x3</td><td>9</td><td>$3,330</td><td class="amt">$29,970</td></tr>
+        <tr><td class="model">450MT High Fender T-box</td><td>Black x2, Grey x2, Blue x1</td><td>5</td><td>$3,330</td><td class="amt">$16,650</td></tr>
+        <tr><td class="model">675NK with T-box</td><td>Champion Blue x7, Black x2, White x1</td><td>10</td><td>$3,460</td><td class="amt">$34,600</td></tr>
+        <tr><td class="model">675SR-R with T-box</td><td>Grey x3, Carbon Black x3</td><td>6</td><td>$3,960</td><td class="amt">$23,760</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- PI 90859-2 — IN TRANSIT -->
+      <tr data-m="oct" data-s="transit" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-oct">OCT</div><div class="pi">90859-2 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">ORV</div></td><td>Z10-4 GOLD x4</td><td colspan="2"><span class="ok">100% $54,000 PAID</span><br><span class="sub">LAFISE Ref 152925054</span></td><td>$54,000<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">In Transit</span><br><span class="sub">BL 177YGSGSN1T006A<br>ETD Nov 14</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">Z10-4 GOLD (CF1000SZ-L)</td><td>Nebula Black</td><td>3</td><td>$13,500</td><td class="amt">$40,500</td></tr>
+        <tr><td class="model">Z10-4 GOLD (CF1000SZ-L)</td><td>Lava Orange</td><td>1</td><td>$13,500</td><td class="amt">$13,500</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- PI 901326 — FULLY PAID -->
+      <tr data-m="oct" data-s="shipped" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-oct">OCT</div><div class="pi">901326 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">ORV</div></td><td>C4S x4 C4L x4+4 C6S x4 C6L x2 C800 x4</td><td colspan="2"><span class="ok">100% $98,860 PAID</span><br><span class="sub ok">LAFISE LCR · Nov 18</span></td><td>$98,860<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">Shipping Dec 7</span><br><span class="sub">BL 177YGSGSN1T009A</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">CFORCE 400 S</td><td>Blue</td><td>4</td><td>$3,300</td><td class="amt">$13,200</td></tr>
+        <tr><td class="model">CFORCE 400 L</td><td>Grey x4, Blue x4</td><td>8</td><td>$3,815-3,865</td><td class="amt">$30,720</td></tr>
+        <tr><td class="model">CFORCE 600 S</td><td>Red x3, Blue x1</td><td>4</td><td>$4,750</td><td class="amt">$19,000</td></tr>
+        <tr><td class="model">CFORCE 600 L</td><td>Red</td><td>2</td><td>$4,850</td><td class="amt">$9,700</td></tr>
+        <tr><td class="model">CFORCE 800 Touring</td><td>Grey x1, Red x3</td><td>4</td><td>$6,560</td><td class="amt">$26,240</td></tr>
+      </tbody></table></td></tr>
+
+      <tr data-m="nov" data-s="shipped" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-nov">NOV</div><div class="pi">901430 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto</div></td><td>250 DUAL x50</td><td><span class="ok">$18,600</span></td><td><span class="ok">$43,400</span><br><span class="sub ok">PAID Nov 24</span></td><td>$62,000<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">PAID</span><br><span class="sub ok">100% Nov 24</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">250DUAL Cab</td><td>Polar White x30, Green x5, Grey x5</td><td>40</td><td>$1,210</td><td class="amt">$48,400</td></tr>
+        <tr><td class="model">250DUAL EFI ABS</td><td>Polar White</td><td>10</td><td>$1,360</td><td class="amt">$13,600</td></tr>
+      </tbody></table></td></tr>
+
+      <tr data-m="nov" data-s="shipped" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-nov">NOV</div><div class="pi">901431 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">ORV</div></td><td>C4 x4 C4L x8 C5S x3 C5L x6 C6S/L x2</td><td><span class="ok">$27,309</span></td><td><span class="ok">$63,721</span><br><span class="sub ok">PAID Nov 24</span></td><td>$91,030<div class="pbar"><div class="pbar-f full" style="width:100%"></div></div></td><td><span class="ok">PAID</span><br><span class="sub ok">100% Nov 24</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">CFORCE 400 S</td><td>Grey x2, Black x1, Blue x1</td><td>4</td><td>$3,715-3,765</td><td class="amt">$15,195</td></tr>
+        <tr><td class="model">CFORCE 400 L</td><td>Grey x4, Black x2, Blue x2</td><td>8</td><td>$3,815-3,865</td><td class="amt">$30,720</td></tr>
+        <tr><td class="model">CFORCE 500 S</td><td>Gedanite Grey x2, Magma Red x1</td><td>3</td><td>$3,900</td><td class="amt">$11,700</td></tr>
+        <tr><td class="model">CFORCE 500 L</td><td>Gedanite Grey x4, Magma Red x1, Blue x1</td><td>6</td><td>$4,000-4,050</td><td class="amt">$24,050</td></tr>
+        <tr><td class="model">CFORCE 600 S</td><td>Red</td><td>1</td><td>$4,750</td><td class="amt">$4,750</td></tr>
+        <tr><td class="model">CFORCE 600 L</td><td>Red</td><td>1</td><td>$4,850</td><td class="amt">$4,850</td></tr>
+      </tbody></table></td></tr>
+
+      <tr data-m="dec" data-s="pending" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-dec">DEC</div><div class="pi">901617 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Moto</div></td><td>675NK x8 675SR x4 450NK x2 450CL-C x2 Papio x12 300SR x6 1000MTX x2 250NK x20 250SR x16</td><td><span class="no">$44,898</span><br><span class="sub">C1:$26K C5:$19K</span></td><td><span class="wait">$104,762</span></td><td>$149,660<div class="pbar"><div class="pbar-f zero" style="width:0"></div></div></td><td>Dec TBD</td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">675NK with T-box</td><td>Black x6, White x2</td><td>8</td><td>$3,460</td><td class="amt">$27,680</td></tr>
+        <tr><td class="model">675SR-R with T-box</td><td>White x2, Black x2</td><td>4</td><td>$3,960</td><td class="amt">$15,840</td></tr>
+        <tr><td class="model">450NK</td><td>Galaxy Grey</td><td>2</td><td>$2,930</td><td class="amt">$5,860</td></tr>
+        <tr><td class="model">450 CL-C AMT</td><td>Nebula Black</td><td>2</td><td>$3,210</td><td class="amt">$6,420</td></tr>
+        <tr><td class="model">PAPIO XO-2 Trail</td><td>Black x6, Khaki x4, Blue x2</td><td>12</td><td>$1,260</td><td class="amt">$15,120</td></tr>
+        <tr><td class="model">300SR</td><td>Black x3, White x3</td><td>6</td><td>$2,230</td><td class="amt">$13,380</td></tr>
+        <tr><td class="model">1000MT-X</td><td>Black</td><td>2</td><td>$5,900</td><td class="amt">$11,800</td></tr>
+        <tr><td class="model">250NK Lite ABS EFI</td><td>Blue x10, Red x10</td><td>20</td><td>$1,430</td><td class="amt">$28,600</td></tr>
+        <tr><td class="model">250SR Lite EFI ABS</td><td>Blue x8, Black/Red x8</td><td>16</td><td>$1,560</td><td class="amt">$24,960</td></tr>
+      </tbody></table></td></tr>
+
+      <tr data-m="dec" data-s="pending" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-dec">DEC</div><div class="pi">901618 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">ORV</div></td><td>Z10-4 x4 U10 PRO x2 U10 XL x5 C5L x2 C6L x4 + more</td><td><span class="no">$93,390</span><br><span class="sub">4 containers</span></td><td><span class="wait">$217,910</span></td><td>$311,300<div class="pbar"><div class="pbar-f zero" style="width:0"></div></div></td><td>Dec TBD<br><span class="sub no">Z10-4 may delay Jan</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead><tbody>
+        <tr><td class="model">Z10-4 (CF1000SZ-L)</td><td>Nebula Black</td><td>4</td><td>$14,500</td><td class="amt">$58,000</td></tr>
+        <tr><td class="model">U10 PRO Highland</td><td>Black</td><td>2</td><td>$12,500</td><td class="amt">$25,000</td></tr>
+        <tr><td class="model">U10 XL (CF1000UU-8LA)</td><td>Metallic Black</td><td>5</td><td>$9,600</td><td class="amt">$48,000</td></tr>
+        <tr><td class="model">U10 PRO XL Highland</td><td>Blue</td><td>1</td><td>$13,600</td><td class="amt">$13,600</td></tr>
+        <tr><td class="model">CFORCE 500 L Touring</td><td>Black</td><td>2</td><td>$4,000</td><td class="amt">$8,000</td></tr>
+        <tr><td class="model">CFORCE 600 L Pro Touring</td><td>Blue x4, Red x6</td><td>10</td><td>$4,850</td><td class="amt">$48,500</td></tr>
+        <tr><td class="model">CFORCE 800 Touring</td><td>Grey x4, Red x5</td><td>9</td><td>$6,560</td><td class="amt">$59,040</td></tr>
+      </tbody></table></td></tr>
+
+      <!-- JAN 2027 -->
+      <tr data-m="jan" data-s="pending" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-jan">JAN '27</div><div class="pi">901889 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Jan Order</div></td><td>Jan 2027 — 3 containers (C1-C3)</td><td><span class="wait">30% TBD</span></td><td><span class="wait">70% TBD (L/C option)</span></td><td>TBD<div class="pbar"><div class="pbar-f zero" style="width:0"></div></div></td><td><span class="ok">PI Received</span><br><span class="sub">Nov 13</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><div style="font-size:10px;color:#64748b;padding:4px 0">PI received Nov 13. 30% TT deposit due on confirmation. 70% via L/C before shipment or 70% TT before TLX release.<br>Containers: C1 (250 DUAL x50), C2 (230 DUAL + 250SR + 250NK), C3 (675NK + 300SR + 450MT + 550MTX)</div></td></tr>
+
+      <!-- FEB 2027 -->
+      <tr data-m="feb" data-s="pending" class="pi-row" onclick="togglePiDetail(this)"><td><div class="month-tag mt-feb">FEB '27</div><div class="pi">901890 <span class="pi-expand-chev">&#9654;</span></div><div class="sub">Feb Order</div></td><td>Feb 2027 — 2 containers (C4-C5)</td><td><span class="wait">30% TBD</span></td><td><span class="wait">70% TBD (L/C option)</span></td><td>TBD<div class="pbar"><div class="pbar-f zero" style="width:0"></div></div></td><td><span class="ok">PI Received</span><br><span class="sub">Nov 13</span></td></tr>
+      <tr class="pi-detail"><td colspan="6"><div style="font-size:10px;color:#64748b;padding:4px 0">PI received Nov 13. 30% deposit due in December. 70% via L/C before shipment.<br>Containers: C4 (250 DUAL x50), C5 (250SR + 250NK + 675SR-S + 450NK + 300NK)</div></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ========== SINOTRANS FREIGHT ========== -->
+<div class="sh admin-only" id="sec-freight">Sinotrans Freight — ~$22,200 outstanding</div>
+<div class="frow admin-only">
+  <div class="fc" style="opacity:0.6">
+    <div class="fc-top"><div class="fc-mbl">ONEYNB6BCAV97500</div><div class="fc-amt" style="color:#16a34a">$8,665</div></div>
+    <div class="fc-line">Inv: <strong>902563 + 903431</strong></div>
+    <div class="fc-line">ETD: <strong>Aug 16</strong> - ETA: <strong style="color:#16a34a">Nov 3</strong></div>
+    <div class="fc-line">Carrier: <strong>ONE</strong></div>
+    <div class="fc-ok">PAID Nov 17 · BAC</div>
+  </div>
+  <div class="fc" style="opacity:0.6">
+    <div class="fc-top"><div class="fc-mbl">177YGSGSN8A478A</div><div class="fc-amt" style="color:#16a34a">$7,650</div></div>
+    <div class="fc-line">Inv: <strong>903436 + 904118</strong></div>
+    <div class="fc-line">ETD: <strong>Oct 3</strong> - ETA: <strong style="color:#16a34a">Nov 9</strong></div>
+    <div class="fc-line">Carrier: <strong>MSC</strong></div>
+    <div class="fc-ok">PAID Nov 4 · Ref S87754</div>
+  </div>
+  <div class="fc" style="opacity:0.6">
+    <div class="fc-top"><div class="fc-mbl">177YGSGSN8A481A</div><div class="fc-amt" style="color:#16a34a">$8,750</div></div>
+    <div class="fc-line">Inv: <strong>904069</strong></div>
+    <div class="fc-line">ETD: <strong>Oct 17</strong> - ETA: <strong style="color:#16a34a">Nov 30</strong></div>
+    <div class="fc-line">Carrier: <strong>MSC</strong></div>
+    <div class="fc-ok">PAID Nov 25 · BAC</div>
+  </div>
+  <div class="fc">
+    <div class="fc-top"><div class="fc-mbl">177YGSGSN8A491A</div><div class="fc-amt">$7,650</div></div>
+    <div class="fc-line">PI 901268 Hangzhou · <strong>450MT+675NK+675SR</strong></div>
+    <div class="fc-line">ETD: <strong>Oct 30</strong> - ETA: <strong style="color:#3b82f6">~Dec 12</strong></div>
+    <div class="fc-line">Carrier: <strong>MSC</strong> · MSC AURIGA UX644A</div>
+    <div class="fc-warn">UNPAID — debit note received</div>
+  </div>
+  <div class="fc">
+    <div class="fc-top"><div class="fc-mbl">177YGSGSN1T006A</div><div class="fc-amt">~$7,650</div></div>
+    <div class="fc-line">PI 90859-2 · <strong>Z10-4 GOLD x4</strong></div>
+    <div class="fc-line">ETD: <strong>Nov 14</strong> - ETA: <strong style="color:#3b82f6">~Dec 26-30</strong></div>
+    <div class="fc-line">Carrier: <strong>MSC</strong> · MSC AAYA UX645A</div>
+    <div class="fc-warn">Debit note pending</div>
+  </div>
+  <div class="fc">
+    <div class="fc-top"><div class="fc-mbl">177YGSGSN1T009A</div><div class="fc-amt">$6,900</div></div>
+    <div class="fc-line">PI 901326 · <strong>ORV x22</strong></div>
+    <div class="fc-line">ETD: <strong>Dec 7</strong> - ETA: <strong style="color:#3b82f6">TBD</strong></div>
+    <div class="fc-line">Carrier: <strong>MSC</strong> · ONE SPLENDOUR 2646E</div>
+    <div class="fc-warn">Debit note expected</div>
+  </div>
+  <div class="fc" style="opacity:0.6">
+    <div class="fc-top"><div class="fc-mbl">ONEYNB6BCDS06400</div><div class="fc-amt" style="color:#16a34a">$7,265</div></div>
+    <div class="fc-line">Inv: <strong>903432</strong></div>
+    <div class="fc-line">ETD: <strong>Sep 14</strong> - LCL</div>
+    <div class="fc-line">Carrier: <strong>ONE</strong></div>
+    <div class="fc-ok" style="color:#16a34a;font-size:9.5px;margin-top:3px;font-weight:600">PAID Nov 11 · BAC Ref S89786</div>
+  </div>
+</div>
+<div class="bank-note admin-only">PAY TO: Sinotrans Ningbo | A/C: USD357158362676 | SWIFT: BKCHCNBJ92A | Bank of China Ningbo Branch</div>
+
+<!-- ========== UPCOMING CARGO READY ========== -->
+<div class="sh" id="sec-cargo">Upcoming Cargo Ready</div>
+
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left"><div class="dot transit"></div><div><div class="card-title">PI 901326 — ORV x22</div><div class="card-sub">BL 177YGSGSN1T009A · ONE SPLENDOUR 2646E · ETD Dec 7<span class="admin-only"> · Freight $6,900</span></div></div></div>
+    <div class="card-right"><div class="eta" style="color:#2563eb">Dec 7</div><div class="badge b-paid">PAID $98,860</div></div><span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody>
+      <tr><td class="model">CFORCE 400 S</td><td>Blue</td><td>4</td><td>$3,300</td><td class="amt">$13,200</td></tr>
+      <tr><td class="model">CFORCE 400 L</td><td>Grey</td><td>4</td><td>$3,815</td><td class="amt">$15,260</td></tr>
+      <tr><td class="model">CFORCE 400 L</td><td>Blue</td><td>4</td><td>$3,865</td><td class="amt">$15,460</td></tr>
+      <tr><td class="model">CFORCE 600 S</td><td>Red</td><td>3</td><td>$4,750</td><td class="amt">$14,250</td></tr>
+      <tr><td class="model">CFORCE 600 S</td><td>Blue</td><td>1</td><td>$4,750</td><td class="amt">$4,750</td></tr>
+      <tr><td class="model">CFORCE 600 L</td><td>Red</td><td>2</td><td>$4,850</td><td class="amt">$9,700</td></tr>
+      <tr><td class="model">CFORCE 800 Touring</td><td>Grey</td><td>1</td><td>$6,560</td><td class="amt">$6,560</td></tr>
+      <tr><td class="model">CFORCE 800 Touring</td><td>Red</td><td>3</td><td>$6,560</td><td class="amt">$19,680</td></tr>
+    </tbody></table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left"><div class="dot shipped"></div><div><div class="card-title">PI 901430 — 250 DUAL x50</div><div class="card-sub"><span class="admin-only">100% PAID Nov 24 · </span>Awaiting shipment</div></div></div>
+    <div class="card-right"><div class="eta" style="color:#16a34a">PAID</div><div class="badge b-paid">$62,000 paid</div></div><span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody>
+      <tr><td class="model">250 DUAL Cab</td><td>Polar White</td><td>30</td><td>$1,210</td><td class="amt">$36,300</td></tr>
+      <tr><td class="model">250 DUAL Cab</td><td>Green</td><td>5</td><td>$1,210</td><td class="amt">$6,050</td></tr>
+      <tr><td class="model">250 DUAL Cab</td><td>Tundra Grey</td><td>5</td><td>$1,210</td><td class="amt">$6,050</td></tr>
+      <tr><td class="model">250 DUAL EFI ABS</td><td>Polar White</td><td>10</td><td>$1,360</td><td class="amt">$13,600</td></tr>
+    </tbody></table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left"><div class="dot shipped"></div><div><div class="card-title">PI 901431 — ORV x23</div><div class="card-sub"><span class="admin-only">100% PAID Nov 24 · </span>CRD Nov 27 · Vessel TBD</div></div></div>
+    <div class="card-right"><div class="eta" style="color:#16a34a">PAID</div><div class="badge b-paid">$91,030 paid</div></div><span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <table class="dtbl"><thead><tr><th>Model</th><th>Color</th><th>Qty</th><th>FOB</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody>
+      <tr><td class="model">CFORCE 400 S</td><td>Grey x2, Black x1, Blue x1</td><td>4</td><td>$3,715-3,765</td><td class="amt">$15,195</td></tr>
+      <tr><td class="model">CFORCE 400 L</td><td>Grey x4, Black x2, Blue x2</td><td>8</td><td>$3,815-3,865</td><td class="amt">$30,720</td></tr>
+      <tr><td class="model">CFORCE 500 S</td><td>Gedanite Grey x2, Magma Red x1</td><td>3</td><td>$3,900</td><td class="amt">$11,700</td></tr>
+      <tr><td class="model">CFORCE 500 L</td><td>Gedanite Grey x4, Magma Red x1, Blue x1</td><td>6</td><td>$4,000-4,050</td><td class="amt">$24,050</td></tr>
+      <tr><td class="model">CFORCE 600 S</td><td>Red</td><td>1</td><td>$4,750</td><td class="amt">$4,750</td></tr>
+      <tr><td class="model">CFORCE 600 L</td><td>Red</td><td>1</td><td>$4,850</td><td class="amt">$4,850</td></tr>
+    </tbody></table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left"><div class="dot pend"></div><div><div class="card-title">PI 901617 — Dec Motos (72 units)</div><div class="card-sub">CRD December TBD · 2 containers</div></div></div>
+    <div class="card-right"><div class="eta">Dec</div><div class="badge b-unpaid">$44,898 deposit</div></div><span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="dg">
+      <div class="fin"><div class="l">Total FOB</div><div class="v">$149,660</div></div>
+      <div class="fin"><div class="l">30% Deposit</div><div class="v no">$44,898 unpaid</div></div>
+    </div>
+    <div style="font-size:10px;color:#64748b">675NK x8, 675SR x4, 450NK x2, 450CL-C x2, Papio x12, 300SR x6, 1000MTX x2, 250NK x20, 250SR x16</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left"><div class="dot pend"></div><div><div class="card-title">PI 901618 — Dec ORV (33 units)</div><div class="card-sub">CRD December TBD · 4 containers</div></div></div>
+    <div class="card-right"><div class="eta">Dec</div><div class="badge b-unpaid">$93,390 deposit</div></div><span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <div class="dg">
+      <div class="fin"><div class="l">Total FOB</div><div class="v">$311,300</div></div>
+      <div class="fin"><div class="l">30% Deposit</div><div class="v no">$93,390 unpaid</div></div>
+    </div>
+    <div style="font-size:10px;color:#64748b">Z10-4 x4, U10 PRO x2, U10 XL x5, U10 PRO XL x1, C500L x2, C600L x10, C800 x9</div>
+  </div>
+</div>
+
+<!-- ========== JAN/FEB 2027 ORDER ========== -->
+<div class="sh" id="sec-order">Jan/Feb 2027 Order — Confirmed Nov 12</div>
+<div class="card">
+  <div class="card-head" onclick="toggle(this)">
+    <div class="card-left">
+      <div class="dot shipped"></div>
+      <div><div class="card-title">Jan/Feb 2027 — 5 containers, 220 units</div><div class="card-sub">Confirmed by Elva Nov 12 · PIs 901889 + 901890 received Nov 13</div></div>
+    </div>
+    <div class="card-right">
+      <div class="badge b-shipped">CONFIRMED</div>
+    </div>
+    <span class="chev">&#9660;</span>
+  </div>
+  <div class="card-body">
+    <table class="order-tbl">
+      <thead><tr><th>#</th><th>Month</th><th>Models</th><th>Units</th></tr></thead>
+      <tbody>
+        <tr><td class="cnum">C1</td><td>Jan</td><td>250 DUAL x50 (15 Blue NEW, 20 Black, 15 White)</td><td>50</td></tr>
+        <tr><td class="cnum">C2</td><td>Jan</td><td>230 DUAL x20 + 250 SR x15 + 250 NK x15</td><td>50</td></tr>
+        <tr><td class="cnum">C3</td><td>Jan</td><td>675 NK x10 + 300 SR x10 + 450 MT x5 + 550 MTX x5</td><td>30</td></tr>
+        <tr><td class="cnum">C4</td><td>Feb</td><td>250 DUAL x50 (Black/White mix)</td><td>50</td></tr>
+        <tr><td class="cnum">C5</td><td>Feb</td><td>250 SR x10 + 250 NK x10 + 675 SR-S x6 + 450 NK x4 + 300 NK x10</td><td>40</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:8px;font-size:10px;color:#64748b">
+      Also requested: CFORCE 1000 (X10) if available for Jan/Feb production.<br>
+      <strong style="color:#dc2626">550 MTX NOT available for Jan/Feb production — maybe March (per Elva Nov 6)</strong><br>
+      675NK only available in White, Black, Champion Blue — NO Grey (per Elva Nov 6)
+    </div>
+    <div class="terms-banner admin-only">
+      <strong>NEW PAYMENT TERMS (Jan 2027+):</strong> 30% TT deposit on confirmation + 70% via L/C before shipment (or 70% TT before TLX release).<br>
+      <strong>LAFISE L/C:</strong> 1.5% for 90-day deferred. Existing LCR covers it. 3-5 days to open.
+    </div>
+  </div>
+</div>
+
+<!-- ========== PAYMENT OVERVIEW ========== -->
+<div class="sh admin-only" id="sec-charts">Payment Overview</div>
+<div class="chart-row admin-only">
+  <div class="chart-card">
+    <h3>Pending Payments by Category</h3>
+    <div class="chart-box"><canvas id="c1"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <h3>Cash Flow Breakdown</h3>
+    <div class="chart-box"><canvas id="c2"></canvas></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+function toggle(head){var b=head.nextElementSibling,c=head.querySelector('.chev');b.classList.toggle('open');c.classList.toggle('open')}
+
+function togglePiDetail(row){
+  var detail=row.nextElementSibling;
+  if(detail&&detail.classList.contains('pi-detail')){
+    detail.classList.toggle('open');
+    var chev=row.querySelector('.pi-expand-chev');
+    if(chev)chev.classList.toggle('open');
+  }
+}
+
+function toggleDlHist(){
+  var el=document.getElementById('dl-history');
+  var icon=document.getElementById('dl-hist-icon');
+  el.classList.toggle('show');
+  icon.classList.toggle('open');
+}
+
+function filterPI(m,el){
+  document.querySelectorAll('.pill').forEach(function(p){p.classList.remove('active')});
+  el.classList.add('active');
+  document.querySelectorAll('#pi-tbody tr.pi-row').forEach(function(r){
+    var show=false;
+    if(m==='all') show=true;
+    else if(m==='current') show=(r.dataset.s!=='delivered');
+    else show=(r.dataset.m===m);
+    r.style.display=show?'':'none';
+    var detail=r.nextElementSibling;
+    if(detail&&detail.classList.contains('pi-detail')){
+      if(!show){detail.style.display='none';detail.classList.remove('open');var c=r.querySelector('.pi-expand-chev');if(c)c.classList.remove('open');}
+      else{detail.style.display='';}
+    }
+  });
+}
+
+function scrollTo2(id,el){
+  document.querySelectorAll('.sb-link').forEach(function(l){l.classList.remove('active')});
+  el.classList.add('active');
+  document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// Initialize with "Current" filter active
+document.addEventListener('DOMContentLoaded',function(){
+  var currentPill=document.querySelector('.pill.active');
+  if(currentPill)filterPI('current',currentPill);
+});
+
+Chart.defaults.color='#94a3b8';Chart.defaults.borderColor='#e2e8f0';
+new Chart(document.getElementById('c1'),{type:'bar',data:{labels:['Freight\nPending','Motos\n901617','ORV\n901618','Jan 15%\n901889'],datasets:[{data:[22200,44898,93390,32486],backgroundColor:['#f59e0b','#a855f7','#a855f7','#a855f7'],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return '$'+c.raw.toLocaleString()}}}},scales:{y:{beginAtZero:true,ticks:{callback:function(v){return '$'+v/1000+'K'}},grid:{color:'#f1f5f9'}},x:{ticks:{font:{size:8}},grid:{display:false}}}}});
+new Chart(document.getElementById('c2'),{type:'doughnut',data:{labels:['Paid (All Orders)','Freight Pending','Dec Deposits','Jan 15% Deposit'],datasets:[{data:[1415249,22200,138288,32486],backgroundColor:['#22c55e','#f59e0b','#a855f7','#a855f7'],borderColor:'#fff',borderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{font:{size:9},padding:8}},tooltip:{callbacks:{label:function(c){return c.label+': $'+c.raw.toLocaleString()}}}}}});
+
+var _users={
+  'rene@grupoeuromoto.com':{pw:'euromoto2026',role:'admin'},
+  'glugo@grupoeuromoto.com':{pw:'euromoto2026',role:'admin'},
+  'bbarrios@grupoeuromoto.com':{pw:'ventas2026',role:'sales'}
+};
+function doLogin(){
+  var em=document.getElementById('em-input').value.trim().toLowerCase();
+  var pw=document.getElementById('pw-input').value;
+  var u=_users[em];
+  if(u&&u.pw===pw){
+    document.getElementById('login-gate').classList.add('hidden');
+    document.getElementById('main-content').style.display='block';
+    if(u.role==='sales'){document.body.classList.add('sales-mode');document.querySelector('.meta').textContent='Seguimiento de Embarques';}
+    try{sessionStorage.setItem('em-auth',u.role);sessionStorage.setItem('em-user',em)}catch(e){}
+  } else {
+    document.getElementById('pw-err').textContent='Correo o contraseña incorrecta';
+    document.getElementById('pw-input').value='';
+    document.getElementById('pw-input').focus();
+  }
+}
+(function(){try{var r=sessionStorage.getItem('em-auth');if(r==='admin'||r==='sales'){document.getElementById('login-gate').classList.add('hidden');document.getElementById('main-content').style.display='block';if(r==='sales'){document.body.classList.add('sales-mode');document.querySelector('.meta').textContent='Seguimiento de Embarques';}}}catch(e){}
+document.getElementById('em-input').focus()})();
+</script>
+</div><!-- /main-content -->
+</body>
+</html>
